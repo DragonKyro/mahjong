@@ -30,8 +30,8 @@ const config: MatchConfig = {
   seats: [
     { name: 'Host', ai: false, uuid: 'h' },
     { name: 'Guest', ai: false, uuid: 'g' },
-    { name: 'Bot A', ai: true, level: 'normal' },
-    { name: 'Bot B', ai: true, level: 'easy' },
+    { name: 'Bot A', ai: true },
+    { name: 'Bot B', ai: true },
   ],
 };
 const record: StartRecord = { config, hostUuid: 'h', startedAt: 0, check: checksum(createMatch(config)) };

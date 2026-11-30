@@ -13,7 +13,6 @@ import {
   variantOf,
   visibleCounts,
   type Action,
-  type AiLevel,
   type Claim,
   type MatchState,
   type TurnOptions,
@@ -26,7 +25,6 @@ import { doraFromIndicator, type MeldFact, type PlayableVariant, type WinInput }
 export interface Ctx {
   s: MatchState;
   seat: number;
-  level: AiLevel;
   variant: PlayableVariant;
   shape: ShapeOptions;
   visible: number[];
@@ -47,7 +45,6 @@ export function makeCtx(s: MatchState, seat: number): Ctx {
   return {
     s,
     seat,
-    level: s.config.seats[seat]?.level ?? 'normal',
     variant,
     shape: variant.shape(s.config.rules),
     visible: visibleCounts(s, seat),
@@ -187,8 +184,6 @@ export function evaluate(ctx: Ctx, shape: Shape, plan: Plan): Eval {
     if (shanten(c, sets, ctx.shape) < sh) acceptance += left;
     c[d]!--;
   }
-  if (ctx.level === 'easy') return { utility: -sh * 12 + acceptance * 0.3, shanten: sh, acceptance, winAcc: 0, value: 0 };
-
   const valueTerm = (v: number) => plan.valueWeight * Math.min(v, plan.valueCap) - (v < plan.minimum ? (plan.minimum - v) * 2.5 : 0);
   if (sh === 0) {
     const riichi = plan.riichi(ctx, shape);
@@ -385,7 +380,7 @@ export interface TurnHooks {
 }
 
 /** The shared turn routine: win, kong, then the best discard under `plan` and the variant's hooks. */
-/** Utility per (draw × winning tile) of the hard AI's lookahead. */
+/** Utility per (draw × winning tile) of the one-draw lookahead. */
 const LOOKAHEAD = 0.04;
 
 export function standardTurn(ctx: Ctx, plan: Plan, hooks: TurnHooks): Action {
@@ -394,24 +389,18 @@ export function standardTurn(ctx: Ctx, plan: Plan, hooks: TurnHooks): Action {
   if (opts.win) return { type: 'win', seat };
   const shape = shapeOf(s, seat);
   for (const k of opts.kongs) {
-    const ok = hooks.kong ? hooks.kong(ctx, shape, k) : ctx.level === 'easy' || kongKeepsShape(ctx, shape, k);
+    const ok = hooks.kong ? hooks.kong(ctx, shape, k) : kongKeepsShape(ctx, shape, k);
     if (ok) return { type: 'kong', seat, kind: k };
   }
   if (opts.allowed && opts.allowed.length === 1) return { type: 'discard', seat, tile: opts.allowed[0]! };
   const allowed = opts.allowed ? new Set(opts.allowed.map(kindOf)) : null;
-  const threat = ctx.level === 'easy' ? [0, 0, 0, 0] : threats(ctx);
+  const threat = threats(ctx);
   const all = discardCandidates(ctx, shape, plan, allowed, threat, hooks.weightOf);
-  if (ctx.level === 'easy') {
-    const minSh = Math.min(...all.map((c) => c.e.shanten));
-    const pool = all.filter((c) => c.e.shanten === minSh).sort((a, b) => b.e.utility - a.e.utility);
-    const pick = pool[Math.min(pool.length - 1, ctx.rng.int(Math.min(3, pool.length)))]!;
-    return hooks.finish ? hooks.finish(ctx, shape, pick, all, opts, 0) : { type: 'discard', seat, tile: tileOf(ctx, pick.kind) };
-  }
   const minShanten = Math.min(...all.map((c) => c.e.shanten));
   const best = all.reduce((a, b) => (b.e.utility > a.e.utility ? b : a)).e;
   const weight = hooks.defense(ctx, { minShanten, best, threat });
-  // Hard: look one draw ahead for the best few one-away discards (not while defending).
-  if (ctx.level === 'hard' && minShanten === 1 && weight < 1) {
+  // Look one draw ahead for the best few one-away discards (not while defending).
+  if (minShanten === 1 && weight < 1) {
     const top = [...all].filter((c) => c.e.shanten === 1).sort((a, b) => b.e.utility - a.e.utility).slice(0, 3);
     for (const c of top) {
       shape.counts[c.kind]!--;
@@ -440,14 +429,6 @@ export function standardClaim(
   const k = kindOf(c.tile);
   const shape = shapeOf(ctx.s, ctx.seat);
   const now = evaluate(ctx, shape, plan);
-  if (ctx.level === 'easy') {
-    const pong = options.find((o) => o.type === 'pong' || o.type === 'kong');
-    if (pong) {
-      const r = claimUtility(ctx, shape, pong, k, c.from, plan);
-      if (r.e.shanten <= now.shanten && allow(pong, r) && ctx.rng.next() < 0.7) return pong;
-    }
-    return { type: 'pass' };
-  }
   let best: Claim = { type: 'pass' };
   let bestUtility = now.utility + margin;
   for (const o of options) {

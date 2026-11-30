@@ -2,8 +2,9 @@
 
 Mahjong in the browser, hosted on GitHub Pages: **https://dragonkyro.github.io/mahjong/**
 
-- **Play the computer** — pick a game on the home screen, then set it up: three AI opponents (Easy / Medium / Hard), each seat set separately, and the house rules. **Hong Kong is played by neural networks** trained by self-play (three snapshots from one run, see below); the other variants each have a heuristic AI tuned to its rules: Taiwan plays for speed, Riichi plays yaku / riichi / push-fold, American plans toward the card.
+- **Play the computer** — pick a game on the home screen, then your name and the house rules, and play three computer opponents. **Hong Kong is played by a neural network** trained by self-play (see below); the other variants each have a heuristic AI tuned to its rules: Taiwan plays for speed, Riichi plays yaku / riichi / push-fold, American plans toward the card.
 - **Play with friends** — online rooms with a 4-letter code or an invite link. Empty seats can be filled with computer players. Rooms live in a Firebase Realtime Database; no accounts.
+- **Learn** — a picture guide for people who have never played (Rules → Learn to play): the tiles, sets, a turn, taking discards, being ready, faan, seats, and what the highlights at the table mean; then a full reference per rule set.
 - **Train** — a discard trainer: pick the tile that keeps a 14-tile hand closest to winning, then see every discard ranked by shanten and useful tiles.
 
 Four rule sets: **Hong Kong Old Style, Taiwanese 16-tile, Japanese Riichi and American**.
@@ -68,8 +69,8 @@ npm run build        # → dist/
 
 - **Schedule:** 100 updates imitating the heuristic AI, then PPO self-play against itself and its own past snapshots.
 - **No peeking:** it sees only its own seat's view, never the wall or other hands (tested).
-- **In the game:** the three difficulty levels are snapshots of the run (training updates 200, 1000 and 5000), each a 1.85 MB int8 file in [public/policies/hk/](public/policies/hk). They load on demand in the browser (`npm run ship-policies` copies them from a run). Measured against each other and the old heuristic AI, with paired deals (points per match; ±8): hard beats the heuristic by about +89, medium by +81, easy by +50, and each level is 35–45 points behind the next.
-- **Suggested discards** (the hint) come from the hard network.
+- **In the game:** the computer players are the run's final network (training update 5000), a 1.85 MB int8 file in [public/policies/hk/](public/policies/hk) that loads on demand in the browser (`npm run ship-policies` copies it from a run). Measured with paired deals (points per match; ±8), it beats the heuristic AI (at its old normal level) by about +89, and earlier checkpoints of the run lose to it.
+- **Suggested discards** (the hint) come from the same network.
 - **Rules:** the networks were trained on the default HK rules; with house rules changed they stay legal but are playing outside what they learned.
 
 ```bash
@@ -106,6 +107,6 @@ Suit, wind, 發 / 中 and red-five tile faces are from [FluffyStuff/riichi-mahjo
 - [x] Tile-move animations
 - [x] Neural HK agent: encoding, action space, network, env bridge
 - [x] Neural HK agent: trainer (imitation, then PPO self-play), compact int8 policy files
-- [x] Neural HK agent: the 5,000-update run, shipped as the easy / normal / hard computer players (the HK heuristic AI is now only the training teacher)
+- [x] Neural HK agent: the 5,000-update run, shipped as the HK computer player (the HK heuristic AI is now only the training teacher)
 - [ ] Neural HK agent: next run (house-rule randomisation, variance reduction, opponent league)
 - [ ] Optional: sound, curated training shapes (兩面 / 嵌張 / 邊張), Riichi uma / oka, a loadable American card

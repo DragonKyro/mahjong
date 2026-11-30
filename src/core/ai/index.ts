@@ -3,22 +3,19 @@
 // Charleston pass, "ready" — always with a legal action, and deterministically
 // for a given state (so tests replay, and online only the AI driver asks).
 //
-// Hong Kong is played by trained networks (neural.ts, one per level — see
-// src/core/nn and training/). The other variants each have a heuristic AI,
+// Hong Kong is played by a trained network (neural.ts — see src/core/nn and
+// training/). The other variants each have a heuristic AI,
 // because their rules reward different play: taiwan.ts (speed and staying
 // concealed, costly to deal in, dealer streaks), riichi.ts (yaku, riichi /
 // dama, furiten, push / fold), american.ts (a card planner). They share the
-// toolkit in kit.ts.
-//
-// Heuristic levels: easy — efficiency with some noise, no defence; normal —
-// the variant's value plan; hard — the same plus fuller defence.
+// toolkit in kit.ts. There is one strength: every computer player plays its best.
 
 import { claimOptions, isFuriten, type Action, type Claim, type MatchState } from '../engine';
 import { waits } from '../hand';
 import { kindOf, type Kind } from '../tiles';
 import { americanCharleston, americanClaim, americanTurn, nearestFor } from './american';
 import { makeCtx, setsLeft, shapeOf, winValue, type Ctx, type Plan } from './kit';
-import { HINT_LEVEL, NEURAL_VARIANTS, neuralPlayer } from './neural';
+import { NEURAL_VARIANTS, neuralPlayer } from './neural';
 import { riichiClaim, riichiPlan, riichiTurn } from './riichi';
 import { taiwanClaim, taiwanPlan, taiwanTurn } from './taiwan';
 
@@ -42,9 +39,8 @@ export function chooseAction(s: MatchState, seat: number): Action | null {
   if (s.over) return null;
   if (h.phase === 'end') return h.ready[seat] ? null : { type: 'ready', seat };
   if (NEURAL_VARIANTS.has(s.config.variant)) {
-    const level = s.config.seats[seat]?.level ?? 'normal';
-    const player = neuralPlayer(s.config.variant, level);
-    if (!player) throw new Error(`the ${s.config.variant} ${level} network isn't loaded`);
+    const player = neuralPlayer(s.config.variant);
+    if (!player) throw new Error(`the ${s.config.variant} network isn't loaded`);
     return player.act(s, seat);
   }
   const ctx = makeCtx(s, seat);
@@ -60,12 +56,11 @@ export function chooseAction(s: MatchState, seat: number): Action | null {
 
 // ------------------------------------------------------------ hints for the UI
 
-/** The discard the strongest AI would make for `seat` (null while a network is still loading). */
+/** The discard the computer would make for `seat` (null while a network is still loading). */
 export function suggestDiscard(s: MatchState, seat: number): Kind | null {
   if (s.hand.phase !== 'act' || s.hand.turn !== seat) return null;
-  if (NEURAL_VARIANTS.has(s.config.variant)) return neuralPlayer(s.config.variant, HINT_LEVEL)?.hint(s, seat) ?? null;
-  const copy = { ...s, config: { ...s.config, seats: s.config.seats.map((x, i) => (i === seat ? { ...x, level: 'normal' as const } : x)) } };
-  const ctx = makeCtx(copy, seat);
+  if (NEURAL_VARIANTS.has(s.config.variant)) return neuralPlayer(s.config.variant)?.hint(s, seat) ?? null;
+  const ctx = makeCtx(s, seat);
   const a = aiFor(ctx).turn(ctx);
   return a.type === 'discard' ? kindOf(a.tile) : null;
 }

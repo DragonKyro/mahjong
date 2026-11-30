@@ -88,7 +88,7 @@ describe('HK vec env', () => {
   });
 
   it('plays each paired seed twice with the seats swapped, then stops', () => {
-    const env = new HkVecEnv({ numEnvs: 4, seed: 50, seats: ['net', 'normal', 'net', 'normal'], schedule: 'paired', maxMatches: 4 });
+    const env = new HkVecEnv({ numEnvs: 4, seed: 50, seats: ['net', 'heuristic', 'net', 'heuristic'], schedule: 'paired', maxMatches: 4 });
     const rng = new Rng(2);
     let b = env.reset();
     const episodes = [...b.episodes];
@@ -100,8 +100,8 @@ describe('HK vec env', () => {
     expect(b.n).toBe(0);
     episodes.sort((x, y) => x.match - y.match);
     expect(episodes.map((e) => e.seed)).toEqual([50, 50, 51, 51]);
-    expect(episodes[0]!.who).toEqual(['net', 'normal', 'net', 'normal']);
-    expect(episodes[1]!.who).toEqual(['normal', 'net', 'normal', 'net']);
+    expect(episodes[0]!.who).toEqual(['net', 'heuristic', 'net', 'heuristic']);
+    expect(episodes[1]!.who).toEqual(['heuristic', 'net', 'heuristic', 'net']);
   });
 
   it('deal copies: every copy starts each hand from the same state, reports a leave-one-out baseline, and carries on identically', () => {

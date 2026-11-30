@@ -93,8 +93,8 @@ describe.skipIf(!live)('Firebase rooms (live)', () => {
       seats: [
         { name: 'Host', ai: false, uuid: 'host-uuid' },
         { name: 'Guest', ai: false, uuid: 'guest-uuid' },
-        { name: 'Wong', ai: true, level: 'normal' },
-        { name: 'Chan', ai: true, level: 'hard' },
+        { name: 'Wong', ai: true },
+        { name: 'Chan', ai: true },
       ],
     };
     const record: StartRecord = { config, hostUuid: 'host-uuid', startedAt: Date.now(), check: checksum(createMatch(config)) };

@@ -1,7 +1,6 @@
 // The online room before (and between) matches: seats, house rules, chat.
 
 import { useState } from 'react';
-import { AI_LEVELS, levelLabel, type AiLevel } from '@/core/engine';
 import { VARIANTS, normalizeRulesFor, type VariantId } from '@/core/variants';
 import { roomLink, type LobbySeat } from '@/net/room';
 import { AI_NAMES } from '@/store/gameStore';
@@ -28,7 +27,7 @@ export function Lobby() {
       const used = new Set(lobby.seats.flatMap((s) => (s.kind === 'ai' ? [s.name] : [])));
       const current = lobby.seats[i];
       const name = current?.kind === 'ai' ? current.name : (AI_NAMES.find((n) => !used.has(n)) ?? 'Bot');
-      seat = { kind: 'ai', level: value as AiLevel, name };
+      seat = { kind: 'ai', name };
     }
     void net.setSeat(i, seat);
   };
@@ -62,7 +61,6 @@ export function Lobby() {
       <div className="lobby-grid">
         <section className="panel seats">
           <h2>Seats</h2>
-          <p className="muted small">Seat winds are drawn when the match starts.</p>
           {lobby.seats.map((s, i) => (
             <div key={i} className={`seat-row ${i === mine ? 'me' : ''}`}>
               <span className="num">{i + 1}</span>
@@ -76,20 +74,16 @@ export function Lobby() {
                 )}
                 {s.kind === 'ai' && (
                   <>
-                    <b>{s.name}</b> <span className="tag">computer · {levelLabel(s.level)}</span>
+                    <b>{s.name}</b> {!isHost && <span className="tag">computer</span>}
                   </>
                 )}
                 {s.kind === 'open' && <span className="muted">Open seat</span>}
               </span>
               <span className="controls">
                 {isHost && s.kind !== 'human' && (
-                  <select value={s.kind === 'ai' ? s.level : 'open'} onChange={(e) => setSeat(i, e.target.value)} aria-label={`Seat ${i + 1}`}>
-                    <option value="open">Open for a friend</option>
-                    {AI_LEVELS.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        Computer — {l.label}
-                      </option>
-                    ))}
+                  <select value={s.kind} onChange={(e) => setSeat(i, e.target.value)} aria-label={`Seat ${i + 1}`}>
+                    <option value="open">Open</option>
+                    <option value="ai">Computer</option>
                   </select>
                 )}
                 {isHost && s.kind === 'human' && s.uuid !== net.uuid && (

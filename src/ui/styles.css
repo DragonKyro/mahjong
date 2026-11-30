@@ -295,10 +295,6 @@ main {
 .hero h1 .cjk {
   color: var(--accent);
 }
-.hero p {
-  color: var(--muted);
-  margin: 0;
-}
 .hero-tiles {
   display: flex;
   justify-content: center;
@@ -328,7 +324,7 @@ main {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  padding: 0 0 1rem;
+  padding: 0 0 0.9rem;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
@@ -368,16 +364,6 @@ main {
 .variant .name {
   font-weight: 600;
 }
-.variant .status {
-  font-size: 0.8rem;
-  color: var(--accent);
-}
-.variant .blurb {
-  margin-top: 0.3rem;
-  font-size: 0.85rem;
-  color: var(--muted);
-  line-height: 1.4;
-}
 .join-panel {
   max-width: 640px;
   margin: 0 auto;
@@ -402,7 +388,7 @@ main {
 
 /* A picked game's settings. */
 .setup {
-  max-width: 980px;
+  max-width: 640px;
 }
 .setup-bar {
   display: flex;
@@ -424,40 +410,14 @@ main {
   margin: 0;
   color: var(--muted);
 }
-.setup-head ul {
-  margin: 0.6rem 0 0;
-  padding-left: 1.1rem;
-  color: var(--muted);
-  font-size: 0.92rem;
+.setup-panel {
+  max-width: 640px;
 }
-.setup-head li {
-  margin: 0.2rem 0;
-}
-.play-panels {
+.setup-actions {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 1rem;
-  align-items: start;
-}
-.opponents {
-  display: grid;
-  gap: 0.4rem;
-}
-.opp {
-  display: grid;
-  grid-template-columns: 6.5em 1fr;
-  align-items: center;
-  font-weight: 400;
-}
-.opp select {
-  width: 100%;
-}
-.solo .big {
-  width: 100%;
-  margin-top: 0.8rem;
-}
-.online .btn.primary {
-  width: 100%;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
 }
 .planned ul {
   padding-left: 1.1rem;
@@ -701,12 +661,13 @@ button.tile:disabled {
     0 1cqmin 0.7cqmin rgba(0, 0, 0, 0.4);
 }
 
-/* Melds and bonus tiles, in front of the hand. */
+/* Melds and bonus tiles, in front of the hand. They grow rightwards from a
+   fixed start (in line with the wall's end), so a new meld leaves the ones
+   already down where they are. */
 .meld-row {
   position: absolute;
   top: 88.6%;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 21.3%;
   display: flex;
   align-items: flex-end;
   gap: 1cqmin;
@@ -784,6 +745,16 @@ button.tile:disabled {
   box-shadow:
     0 calc(var(--tw) * 0.09) 0 0 var(--edge),
     0 1.6cqmin 1.6cqmin rgba(0, 0, 0, 0.45);
+}
+/* The hover lift must not move a tile out from under the pointer (it would
+   drop back, lift again, and shake): its hit area reaches over the gap. */
+.hand-row.mine .tile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 1.3cqmin;
 }
 .hand-row.mine .tile.hint::before {
   content: '';
@@ -875,13 +846,7 @@ button.tile:disabled {
   opacity: 1;
 }
 .compass .edge.deciding::before {
-  opacity: 0.55;
-  animation: blink 0.8s ease-in-out infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0.15;
-  }
+  opacity: 0.4;
 }
 .compass .wind {
   font-family: var(--cjk);
@@ -1686,6 +1651,306 @@ table.faan.wide td.num {
   margin-top: 0;
 }
 
+/* ------------------------------------------------------------ learn to play */
+
+.center {
+  text-align: center;
+}
+.learn {
+  display: grid;
+  gap: 1rem;
+}
+.learn .panel p {
+  line-height: 1.5;
+}
+.learn h3 {
+  margin-top: 0;
+}
+.learn h4 {
+  margin: 0 0 0.4rem;
+}
+.group {
+  margin: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+.group .tiles {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px 5px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.05);
+}
+.group figcaption {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.group.bad .tiles {
+  background: rgba(179, 38, 30, 0.07);
+  outline: 1px dashed rgba(179, 38, 30, 0.45);
+}
+.group.bad .tile {
+  opacity: 0.7;
+}
+.group.thrown .tiles {
+  background: rgba(226, 176, 74, 0.25);
+}
+.hand-diagram {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0.8rem 0 0.2rem;
+  --tw: 40px;
+}
+.family {
+  margin: 0.9rem 0;
+}
+.named {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  --tw: 36px;
+}
+.named figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.named figcaption {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.family .muted.small {
+  margin: 0.35rem 0 0;
+}
+.family-pair,
+.sets,
+.claims {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+.sets {
+  --tw: 32px;
+}
+.set-card,
+.claim-demo,
+.flow li {
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.035);
+}
+.set-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.set-card p {
+  margin: 0;
+}
+.nots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  --tw: 24px;
+}
+.flow {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.1rem;
+}
+.flow li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.flow li + li::before {
+  content: '→';
+  position: absolute;
+  left: -0.55rem;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--muted);
+  font-weight: 700;
+}
+.flow .art {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  --tw: 36px;
+}
+.turn-arrow {
+  font-size: 2.4rem;
+  color: #1f6b47;
+}
+.tile.lift {
+  transform: translateY(-7px);
+}
+.equation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4rem;
+  --tw: 30px;
+}
+.equation .op {
+  align-self: center;
+  margin-bottom: 1.1rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.equation.ready {
+  justify-content: center;
+  margin: 0.7rem 0;
+}
+.learn-faan td {
+  vertical-align: middle;
+}
+.learn-faan td.ex {
+  --tw: 22px;
+  text-align: right;
+}
+.learn-faan td.ex .tiles {
+  background: none;
+  padding: 0;
+}
+.learn-faan td.num {
+  width: 3em;
+  text-align: right;
+  font-weight: 700;
+  font-size: 1.05em;
+}
+.worked {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(31, 107, 71, 0.09);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  --tw: 28px;
+}
+.worked p {
+  flex-basis: 100%;
+  margin: 0.3rem 0 0;
+}
+.seats-diagram {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-areas:
+    '. top .'
+    'left mid right'
+    '. bottom .';
+  gap: 0.4rem;
+  max-width: 420px;
+  margin: 0.6rem auto 0.9rem;
+  text-align: center;
+}
+.seats-diagram .seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.05);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.seats-diagram .seat small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.seats-diagram .top {
+  grid-area: top;
+}
+.seats-diagram .left {
+  grid-area: left;
+}
+.seats-diagram .right {
+  grid-area: right;
+}
+.seats-diagram .bottom {
+  grid-area: bottom;
+}
+.seats-diagram .mid {
+  grid-area: mid;
+  background: #1f6b47;
+  color: #fff;
+  font-size: 2rem;
+}
+.seats-diagram .you {
+  background: rgba(226, 176, 74, 0.35);
+}
+.legend {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+.rules-page .legend li {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0;
+}
+.legend .art {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 2px;
+  --tw: 30px;
+}
+.drawn-demo .gap {
+  margin-left: 8px;
+}
+.btn-demo {
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  background: #2a63b8;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.learn .tile.hint::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--tw) * 0.18);
+  border: 2px dashed #e0a800;
+}
+.learn .tile.last {
+  box-shadow:
+    0 3px 0 var(--edge),
+    0 0 0 3px #ffd54a;
+}
+.styles td:first-child {
+  white-space: nowrap;
+  width: 9rem;
+}
+.styles td:last-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
 /* ------------------------------------------------------------ narrow screens */
 
 @media (max-width: 1000px) {
@@ -1717,10 +1982,42 @@ table.faan.wide td.num {
   }
 }
 @media (max-width: 680px) {
-  .play-panels,
   .lobby-grid,
-  .planned .cols {
+  .planned .cols,
+  .setup-actions,
+  .family-pair,
+  .sets,
+  .claims {
     grid-template-columns: 1fr;
+  }
+  .flow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .flow li + li::before {
+    content: none;
+  }
+  .rules-page .legend li {
+    grid-template-columns: 5.5rem 1fr;
+  }
+  /* The faan examples go under their names. */
+  .learn-faan tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-bottom: 1px solid #ebe3d0;
+    padding: 0.2rem 0;
+  }
+  table.faan.learn-faan td {
+    border-bottom: 0;
+  }
+  .learn-faan td:first-child {
+    grid-area: 1 / 1;
+  }
+  .learn-faan td.num {
+    grid-area: 1 / 2;
+  }
+  .learn-faan td.ex {
+    grid-area: 2 / 1 / 3 / 3;
+    text-align: left;
   }
   .lobby-grid .chat-panel {
     grid-column: auto;

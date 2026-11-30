@@ -71,19 +71,18 @@ export function americanTurn(ctx: Ctx): Action {
     if (bestDistance(holding(ctx, [ANY_JOKER], [swap.tile])) <= nowDist) return { type: 'swap', seat, tile: swap.tile, target: swap.target };
   }
   const want = usefulness(now);
-  const danger = ctx.level === 'easy' ? null : dangerByKind(ctx);
-  const dangerWeight = !danger ? 0 : 0.8 * (nowDist >= 3 ? 2 : nowDist >= 1 ? 1 : 0.3);
+  const danger = dangerByKind(ctx);
+  const dangerWeight = 0.8 * (nowDist >= 3 ? 2 : nowDist >= 1 ? 1 : 0.3);
   const pool = p.hand.filter((t) => kindOf(t) !== JOKER);
   const options = pool.length > 0 ? pool : p.hand;
   const ranked = options
     .map((t) => {
       const k = cardKind(t);
       const d = bestDistance(holding(ctx, [], [t]));
-      return { t, d, score: d * 3 + (want[k] ?? 0) + dangerWeight * (danger?.[k] ?? 0) };
+      return { t, d, score: d * 3 + (want[k] ?? 0) + dangerWeight * (danger[k] ?? 0) };
     })
     .sort((a, b) => a.score - b.score);
-  const pick = ctx.level === 'easy' ? ranked[Math.min(ranked.length - 1, ctx.rng.int(3))]! : ranked[0]!;
-  return { type: 'discard', seat, tile: pick.t };
+  return { type: 'discard', seat, tile: ranked[0]!.t };
 }
 
 export function americanClaim(ctx: Ctx, options: Claim[]): Claim {
@@ -91,8 +90,8 @@ export function americanClaim(ctx: Ctx, options: Claim[]): Claim {
   const c = ctx.s.hand.claim!;
   const nowDist = bestDistance(holding(ctx));
   let best: Claim = { type: 'pass' };
-  // Call when the exposure gets the hand strictly closer (easy: at least as close).
-  let bestDist = nowDist + (ctx.level === 'easy' ? 1 : 0);
+  // Call when the exposure gets the hand strictly closer.
+  let bestDist = nowDist;
   const p = ctx.s.hand.players[ctx.seat]!;
   for (const o of options) {
     if (o.type !== 'expose') continue;
@@ -125,7 +124,7 @@ export function americanCharleston(ctx: Ctx): Action | null {
   const p = ctx.s.hand.players[ctx.seat]!;
   const ranked = p.hand
     .filter((t) => kindOf(t) !== JOKER)
-    .map((t) => ({ t, w: want[cardKind(t)]! + (ctx.level === 'easy' ? ctx.rng.next() * 0.3 : 0) }))
+    .map((t) => ({ t, w: want[cardKind(t)]! }))
     .sort((a, b) => a.w - b.w);
   if (ask.min === 0) {
     const junk = ranked.filter((x) => x.w < 0.05).slice(0, ask.max);

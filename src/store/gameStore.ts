@@ -6,8 +6,8 @@
 
 import { create } from 'zustand';
 import { chooseAction } from '@/core/ai';
-import { HINT_LEVEL, NEURAL_VARIANTS, neuralLevels, neuralPlayer } from '@/core/ai/neural';
-import { createMatch, pendingSeats, tryApply, type Action, type AiLevel, type MatchState } from '@/core/engine';
+import { NEURAL_VARIANTS, needsNetwork, neuralPlayer } from '@/core/ai/neural';
+import { createMatch, pendingSeats, tryApply, type Action, type MatchState } from '@/core/engine';
 import { freshSeed } from '@/core/rng';
 import { defaultRulesFor, normalizeRulesFor, type AnyRules, type VariantId } from '@/core/variants';
 import { loadPolicy } from './policies';
@@ -15,7 +15,6 @@ import { loadPolicy } from './policies';
 export interface SoloSetup {
   variant: VariantId;
   name: string;
-  levels: [AiLevel, AiLevel, AiLevel];
   /** House rules per variant (the last ones used for each). */
   rules: Record<VariantId, AnyRules>;
 }
@@ -57,14 +56,15 @@ const SPEED_KEY = 'mahjong.speed';
 const HINT_KEY = 'mahjong.hints';
 
 function loadSetup(): SoloSetup {
-  const fallback: SoloSetup = { variant: 'hk', name: 'You', levels: ['normal', 'normal', 'normal'], rules: allDefaults() };
+  const fallback: SoloSetup = { variant: 'hk', name: 'You', rules: allDefaults() };
   try {
     const raw = localStorage.getItem(SETUP_KEY);
     if (!raw) return fallback;
     const v = JSON.parse(raw) as Partial<SoloSetup>;
     const rules = allDefaults();
     for (const id of VARIANT_IDS) rules[id] = normalizeRulesFor(id, v.rules?.[id]);
-    return { variant: v.variant && VARIANT_IDS.includes(v.variant) ? v.variant : 'hk', name: v.name || 'You', levels: v.levels ?? fallback.levels, rules };
+    // (Older saves also carry per-seat `levels`; there is one strength now, so they're dropped.)
+    return { variant: v.variant && VARIANT_IDS.includes(v.variant) ? v.variant : 'hk', name: v.name || 'You', rules };
   } catch {
     return fallback;
   }
@@ -124,7 +124,7 @@ export const useGame = create<GameStore>((set, get) => ({
       seed: freshSeed(),
       seats: [
         { name: setup.name.trim() || 'You', ai: false },
-        ...setup.levels.map((level, i) => ({ name: names[i]!, ai: true, level })),
+        ...names.slice(0, 3).map((name) => ({ name, ai: true })),
       ],
     });
     set({ match, mode: 'solo', mySeat: 0, aiDriver: true, notice: null, soloSetup: setup });
@@ -165,50 +165,41 @@ const failedAt = new Map<string, number>();
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
- * Start loading whatever networks this match needs: the computer seats' levels
- * (when this device drives them) and the hint network (when hints are on). A
- * failed load is retried; one for a computer seat blocks its moves and shows
- * a banner, one for hints is quietly skipped.
+ * Start loading the network this match needs: for the computer seats (when
+ * this device drives them) or for the hints (when they're on). A failed load
+ * is retried; while the computer seats need it, it blocks their moves and
+ * shows a banner, while only the hints want it, it's quietly skipped.
  */
 function prepare(): void {
   const { match, aiDriver, hints, mySeat, aiStatus } = useGame.getState();
   const variant = match?.config.variant;
-  if (!match || match.over || !variant || !NEURAL_VARIANTS.has(variant)) {
+  const must = !!match && aiDriver && needsNetwork(match.config);
+  const wanted = must || (hints && mySeat !== null);
+  if (!match || match.over || !variant || !NEURAL_VARIANTS.has(variant) || !wanted || neuralPlayer(variant)) {
     if (aiStatus !== 'ready') useGame.setState({ aiStatus: 'ready' });
     return;
   }
-  const required = aiDriver ? neuralLevels(match.config) : [];
-  const wanted = [...required.map((level) => ({ level, required: true })), ...(hints && mySeat !== null ? [{ level: HINT_LEVEL, required: false }] : [])];
-  let missing = false;
-  let failed = false;
-  for (const { level, required: must } of wanted) {
-    if (neuralPlayer(variant, level)) continue;
-    const key = `${variant}:${level}`;
-    const lastFail = failedAt.get(key);
-    const waitMs = must ? RETRY_MS.required : RETRY_MS.optional;
-    if (lastFail !== undefined && Date.now() - lastFail < waitMs) {
-      if (must) failed = true;
-      continue;
-    }
-    if (must) missing = true;
-    if (watching.has(key)) continue;
-    watching.add(key);
-    loadPolicy(variant, level).then(
+  const lastFail = failedAt.get(variant);
+  const waitMs = must ? RETRY_MS.required : RETRY_MS.optional;
+  let status: GameStore['aiStatus'] = must ? 'loading' : 'ready';
+  if (lastFail !== undefined && Date.now() - lastFail < waitMs) status = must ? 'failed' : 'ready';
+  else if (!watching.has(variant)) {
+    watching.add(variant);
+    loadPolicy(variant).then(
       () => {
-        watching.delete(key);
-        failedAt.delete(key);
+        watching.delete(variant);
+        failedAt.delete(variant);
         useGame.setState((st) => ({ policiesVersion: st.policiesVersion + 1 }));
       },
       () => {
-        watching.delete(key);
-        failedAt.set(key, Date.now());
+        watching.delete(variant);
+        failedAt.set(variant, Date.now());
         if (retryTimer) clearTimeout(retryTimer);
         retryTimer = setTimeout(prepare, waitMs + 50);
         prepare();
       },
     );
   }
-  const status = failed ? 'failed' : missing ? 'loading' : 'ready';
   if (status !== aiStatus) useGame.setState({ aiStatus: status });
 }
 
@@ -237,7 +228,7 @@ function schedule(): void {
   const seat = pendingSeats(match).find((s) => match.config.seats[s]?.ai);
   if (seat === undefined) return;
   // A network that is still loading: prepare() has it in hand, and its arrival re-runs this.
-  if (NEURAL_VARIANTS.has(match.config.variant) && !neuralPlayer(match.config.variant, match.config.seats[seat]?.level ?? 'normal')) return;
+  if (NEURAL_VARIANTS.has(match.config.variant) && !neuralPlayer(match.config.variant)) return;
   const d = DELAYS[speed];
   const delay = match.hand.phase === 'act' ? d.act : match.hand.phase === 'claim' ? d.claim : d.end;
   const seq = match.seq;

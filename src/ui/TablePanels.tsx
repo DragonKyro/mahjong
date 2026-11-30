@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { nearestHands } from '@/core/ai';
-import { isFinalHand, liveLeft, seatWind, variantOf, type HandResult, type MatchState, type WinRecord } from '@/core/engine';
+import { isFinalHand, seatWind, variantOf, type HandResult, type MatchState, type WinRecord } from '@/core/engine';
 import { WIND_EN, WIND_ZH } from '@/core/tiles';
 import { HOUSE_CARD } from '@/core/variants/american';
 import { tablePoints, type HkRules } from '@/core/variants/hk';
@@ -401,7 +401,6 @@ export function SidePanel({ s }: { s: MatchState }) {
           )}
         </h4>
         <div className="facts">
-          <span>{liveLeft(s)} tiles left</span>
           {rulesSummary(s.config.variant, s.config.rules)
             .slice(0, 3)
             .map((b) => (
@@ -432,7 +431,7 @@ export function SidePanel({ s }: { s: MatchState }) {
       <section className="settings">
         <h4>Table</h4>
         <label className="row">
-          <input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /> {v.features.american ? 'Show the closest card hands' : 'Show waits & discard hint'}
+          <input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /> {v.features.american ? 'Show the closest card hands' : 'Suggest a discard, show waits'}
         </label>
         <label className="row">
           Speed

@@ -36,33 +36,32 @@ afterEach(() => {
 
 describe('loadPolicy', () => {
   it('fetches a network once and registers it', async () => {
-    await Promise.all([loadPolicy('hk', 'hard'), loadPolicy('hk', 'hard')]);
-    await loadPolicy('hk', 'hard');
+    await Promise.all([loadPolicy('hk'), loadPolicy('hk')]);
+    await loadPolicy('hk');
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatch(/policies\/hk\/hard\.hknet$/);
-    expect(neuralPlayer('hk', 'hard')?.meta.update).toBe(5000);
-    expect(neuralPlayer('hk', 'easy')).toBeNull();
+    expect(neuralPlayer('hk')?.meta.update).toBe(5000);
   });
 
   it('rejects on a failed fetch and works when tried again', async () => {
     failNext = 1;
-    await expect(loadPolicy('hk', 'easy')).rejects.toThrow(/503/);
-    expect(neuralPlayer('hk', 'easy')).toBeNull();
-    await loadPolicy('hk', 'easy');
-    expect(neuralPlayer('hk', 'easy')?.meta.update).toBe(200);
+    await expect(loadPolicy('hk')).rejects.toThrow(/503/);
+    expect(neuralPlayer('hk')).toBeNull();
+    await loadPolicy('hk');
+    expect(neuralPlayer('hk')?.meta.update).toBe(5000);
   });
 
   it('has no network for a variant played by a heuristic', async () => {
-    await expect(loadPolicy('taiwan', 'hard')).rejects.toThrow(/no taiwan network/);
+    await expect(loadPolicy('taiwan')).rejects.toThrow(/no taiwan network/);
   });
 });
 
 describe('the game store', () => {
   /** Start an HK game against three computers; if the human deals, let them discard so a computer is next. Returns the move count then. */
-  function start(levels: ['easy' | 'normal' | 'hard', 'easy' | 'normal' | 'hard', 'easy' | 'normal' | 'hard']) {
+  function start() {
     const game = useGame.getState();
     game.setSpeed('fast');
-    game.startSolo({ ...game.soloSetup, variant: 'hk', levels, rules: { ...game.soloSetup.rules, hk: DEFAULT_HK_RULES } });
+    game.startSolo({ ...game.soloSetup, variant: 'hk', rules: { ...game.soloSetup.rules, hk: DEFAULT_HK_RULES } });
     const m = useGame.getState().match!;
     if (pendingSeats(m)[0] === 0) {
       const tile = m.hand.players[0]!.hand[0]!;
@@ -78,19 +77,18 @@ describe('the game store', () => {
     }
   };
 
-  it('loads the levels in play, then lets the computers move', async () => {
-    const seq = start(['easy', 'normal', 'normal']);
+  it('loads the network once (computers and hints share it), then lets the computers move', async () => {
+    const seq = start();
     expect(useGame.getState().aiStatus).toBe('loading');
     await until(() => useGame.getState().match!.seq > seq);
     expect(useGame.getState().aiStatus).toBe('ready');
-    const loaded = requests.map((u) => u.split('/').pop()).sort();
-    expect(loaded).toEqual(['easy.hknet', 'hard.hknet', 'normal.hknet']); // hard: the hint network
-    expect(neuralPlayer('hk', 'normal')).not.toBeNull();
+    expect(requests.map((u) => u.split('/').pop())).toEqual(['hard.hknet']);
+    expect(neuralPlayer('hk')).not.toBeNull();
   });
 
   it('keeps retrying a network that fails to load, and carries on once it arrives', async () => {
     failNext = 2;
-    const seq = start(['hard', 'hard', 'hard']);
+    const seq = start();
     await until(() => useGame.getState().aiStatus === 'failed');
     expect(useGame.getState().match!.seq).toBe(seq); // nobody moved without a network
     await until(() => useGame.getState().match!.seq > seq, 20000);

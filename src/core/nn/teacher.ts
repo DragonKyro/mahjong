@@ -16,7 +16,6 @@
 // dealing in is cheap: defence only kicks in for a far-off hand against
 // someone showing three melds (measured: broader folding lost points).
 
-import type { AiLevel } from '../engine';
 import { claimOptions, type Action, type Claim, type MatchState } from '../engine';
 import { isOpen, makeCtx, standardClaim, standardTurn, suitStats, tripletProgress, valuePongs, type Ctx, type Plan, type Shape } from '../ai/kit';
 import { registerNeural, type NeuralPlayer } from '../ai/neural';
@@ -56,11 +55,11 @@ export function hkPlan(ctx: Ctx): Plan {
 
 export function hkTurn(ctx: Ctx): Action {
   return standardTurn(ctx, hkPlan(ctx), {
-    defense: (c, { minShanten, best, threat }) => {
-      // Broad folding loses points here (measured), for normal and hard alike:
-      // only a hopeless hand against three melds gives way.
+    defense: (_, { minShanten, best, threat }) => {
+      // Broad folding loses points here (measured): only a hopeless hand
+      // against three melds gives way.
       const top = Math.max(...threat);
-      return minShanten >= 2 && top >= 0.9 && best.utility < 0 && c.level !== 'easy' ? 6 : 0;
+      return minShanten >= 2 && top >= 0.9 && best.utility < 0 ? 6 : 0;
     },
   });
 }
@@ -69,7 +68,7 @@ export function hkClaim(ctx: Ctx, options: Claim[]): Claim {
   return standardClaim(ctx, hkPlan(ctx), options, 0.8);
 }
 
-/** The answer to whatever the engine is waiting on from `seat` (the seat's `level` picks easy / normal / hard), or null. */
+/** The answer to whatever the engine is waiting on from `seat`, or null. */
 export function teacherAction(s: MatchState, seat: number): Action | null {
   const h = s.hand;
   if (s.over) return null;
@@ -94,5 +93,5 @@ export const teacherPlayer: NeuralPlayer = {
 
 /** Play every HK computer seat with the heuristic (tests and tools; the game loads networks instead). */
 export function useTeacherForHk(): void {
-  for (const level of ['easy', 'normal', 'hard'] as AiLevel[]) registerNeural('hk', level, teacherPlayer);
+  registerNeural('hk', teacherPlayer);
 }

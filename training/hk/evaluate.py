@@ -28,27 +28,27 @@ from env_client import EnvClient  # noqa: E402
 from model import NetConfig, masked_logits, read_net  # noqa: E402
 from train import Inference, Precision, densify  # noqa: E402
 
-HEURISTIC = {"easy", "normal", "hard", "heuristic"}
+HEURISTIC = "heuristic"
 KEYS = ["wins", "selfDraws", "dealIns", "faan", "bigWins", "wonPoints", "dealInPoints", "paidPoints"]
 
 
 def load(spec: str, device, dtype):
-    if spec in HEURISTIC:
+    if spec == HEURISTIC:
         return None
     header, tensors = read_net(spec)
     return Inference(NetConfig(**header["config"]), device, dtype, tensors)
 
 
 def label(spec: str) -> str:
-    return spec if spec in HEURISTIC else os.path.splitext(os.path.basename(spec))[0]
+    return spec if spec == HEURISTIC else os.path.splitext(os.path.basename(spec))[0]
 
 
 def evaluate(a: str, b: str, matches: int = 256, workers: int = 4, envs: int = 32, seed: int = 4242, precision: str = "bf16") -> dict:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     prec = Precision(precision)
     nets = {"A": load(a, device, prec.store), "B": load(b, device, prec.store)}
-    seat_b = "normal" if b == "heuristic" else (b if b in HEURISTIC else "B")
-    seat_a = "normal" if a == "heuristic" else (a if a in HEURISTIC else "A")
+    seat_b = HEURISTIC if b == HEURISTIC else "B"
+    seat_a = HEURISTIC if a == HEURISTIC else "A"
     per = -(-matches // workers)
     per += per % 2
     clients = [EnvClient() for _ in range(workers)]

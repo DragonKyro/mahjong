@@ -11,7 +11,7 @@ import { DEFAULT_NET_CONFIG, loadHkNet, netAction, readHkNet, tensorShapes, writ
 const config = (seed: number, over: Partial<MatchConfig> = {}): MatchConfig => ({
   variant: 'hk',
   rules: DEFAULT_HK_RULES,
-  seats: [0, 1, 2, 3].map((i) => ({ name: `P${i}`, ai: true, level: 'normal' as const })),
+  seats: [0, 1, 2, 3].map((i) => ({ name: `P${i}`, ai: true })),
   seed,
   ...over,
 });

@@ -76,7 +76,7 @@ export function App() {
         {view === 'lobby' && <Lobby />}
         {view === 'home' && <Home variant={variant} pick={setVariant} go={setPage} />}
         {view === 'train' && <Training />}
-        {view === 'rules' && <RulesPage initial={variant ?? 'hk'} back={() => setPage('home')} />}
+        {view === 'rules' && <RulesPage initial={variant ?? 'learn'} back={() => setPage('home')} />}
       </main>
     </div>
   );

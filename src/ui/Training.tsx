@@ -26,8 +26,8 @@ export function Training() {
           <div>
             <h2>Discard trainer</h2>
             <p className="muted">
-              Which tile keeps your hand closest to winning — the fewest tiles from ready, then the most tiles that help? Seat{' '}
-              <span className="cjk">{WIND_ZH[p.seatWind]}</span>, round <span className="cjk">{WIND_ZH[p.prevailing]}</span>.
+              Pick the discard that leaves you closest to ready. Seat <span className="cjk">{WIND_ZH[p.seatWind]}</span> · round{' '}
+              <span className="cjk">{WIND_ZH[p.prevailing]}</span>
             </p>
           </div>
           <label className="row">
@@ -71,9 +71,7 @@ export function Training() {
               Next hand
             </button>
           </div>
-        ) : (
-          <p className="muted">Click the tile you would discard.</p>
-        )}
+        ) : null}
         <div className="progress">
           <span>
             {t.progress.best}/{t.progress.played} best ({rate}%)

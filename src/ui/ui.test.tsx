@@ -21,9 +21,9 @@ function matchUntil(done: (s: MatchState) => boolean, seed = 12345, variant: Var
     seed,
     seats: [
       { name: 'You', ai: false },
-      { name: 'Wong', ai: true, level: 'normal' },
-      { name: 'Chan', ai: true, level: 'hard' },
-      { name: 'Lee', ai: true, level: 'easy' },
+      { name: 'Wong', ai: true },
+      { name: 'Chan', ai: true },
+      { name: 'Lee', ai: true },
     ],
   });
   for (let n = 0; n < 20000 && !done(s); n++) s = applyAction(s, chooseAction(s, pendingSeats(s)[0]!)!);
@@ -42,17 +42,18 @@ describe('screens', () => {
   it('home: pick a game, then set it up', () => {
     render(<App />);
     for (const name of ['Hong Kong Old Style', 'Taiwanese 16-tile', 'Japanese Riichi', 'American']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Deal the tiles' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play the computer' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Japanese Riichi/ }));
-    expect(screen.getByRole('button', { name: 'Deal the tiles' })).toBeTruthy();
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain('Medium');
+    expect(screen.getByRole('button', { name: 'Play the computer' })).toBeTruthy();
+    // An online room needs a name friends will see.
+    expect((screen.getByRole('button', { name: 'Create an online room' }) as HTMLButtonElement).disabled).toBe(!(screen.getByRole('textbox', { name: 'Your name' }) as HTMLInputElement).value.trim());
     // The rules page opens on the picked game and comes back to its settings.
     fireEvent.click(screen.getByRole('button', { name: 'Rules & scoring' }));
     expect(screen.getByRole('button', { name: /Japanese Riichi/ }).className).toContain('on');
     fireEvent.click(screen.getByRole('button', { name: '← Back' }));
-    expect(screen.getByRole('button', { name: 'Deal the tiles' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play the computer' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '← Back' }));
-    expect(screen.queryByRole('button', { name: 'Deal the tiles' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play the computer' })).toBeNull();
   });
 
   it('rules and trainer pages', () => {
@@ -72,7 +73,7 @@ describe('screens', () => {
         people: [{ uuid: me, name: 'Kyle' }],
         lobby: {
           hostUuid: me,
-          seats: [{ kind: 'human', uuid: me, name: 'Kyle' }, { kind: 'ai', level: 'hard', name: 'Chan' }, { kind: 'open' }, { kind: 'open' }],
+          seats: [{ kind: 'human', uuid: me, name: 'Kyle' }, { kind: 'ai', name: 'Chan' }, { kind: 'open' }, { kind: 'open' }],
           rulesJson: JSON.stringify(DEFAULT_HK_RULES),
           variant: 'riichi',
           match: null,
@@ -140,16 +141,20 @@ describe('the table', () => {
     const s = matchUntil((x) => x.hand.phase === 'charleston', 5, 'american');
     act(() => useGame.setState({ match: s, mode: 'solo', mySeat: 0, aiDriver: false }));
     render(<App />);
-    expect(screen.getByText(/pick 3 tiles to pass right/)).toBeTruthy();
+    expect(screen.getByText(/Pick 3 tiles to pass right/)).toBeTruthy();
     const tiles = screen.getAllByTitle(/^Pass /).slice(0, 3);
     tiles.forEach((t) => fireEvent.click(t));
     fireEvent.click(screen.getByRole('button', { name: /Pass right/ }));
     expect(useGame.getState().match!.hand.charleston!.picks[0]).toHaveLength(3);
   });
 
-  it('rules page has a tab per variant', () => {
+  it('rules page: a beginner guide first, then a tab per variant', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Rules' }));
+    expect(screen.getByRole('heading', { name: 'Learn to play' })).toBeTruthy();
+    // The guide's "Full rules" buttons open a variant's tab (Hong Kong is the first).
+    fireEvent.click(screen.getAllByRole('button', { name: 'Full rules' })[0]!);
+    expect(screen.getByRole('button', { name: /Hong Kong Old Style/ }).className).toContain('on');
     fireEvent.click(screen.getByRole('button', { name: /Japanese Riichi/ }));
     expect(screen.getAllByText('平和').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: /American/ }));

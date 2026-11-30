@@ -87,7 +87,7 @@ def parse_args(argv=None):
     p.add_argument("--progress-every", type=int, default=100, help="rewrite progress.md this often (and after each evaluation)")
     p.add_argument("--eval-matches", type=int, default=64)
     p.add_argument("--ref-net", default=os.path.join(ROOT, "public", "policies", "hk", "hard.hknet"),
-                   help="the benchmark: a network file the current one plays every --eval-every updates ('' = off); default the shipped hard level")
+                   help="the benchmark: a network file the current one plays every --eval-every updates ('' = off); default the shipped network")
     p.add_argument("--ref-matches", type=int, default=512, help="paired matches per benchmark (512 ≈ ±7.5 points per match between networks)")
     p.add_argument("--export-every", type=int, default=100)
     p.add_argument("--ckpt-every", type=int, default=50)
@@ -467,7 +467,7 @@ class Trainer:
         self.workers: list[Worker] = []
         self.evals: list[dict] = []
         self.eval_nets: dict[str, tuple] = {}
-        # The benchmark opponent (the shipped hard level by default), with its own config.
+        # The benchmark opponent (the shipped network by default), with its own config.
         self.ref: tuple[NetConfig, dict, str] | None = None
         if args.ref_net:
             header, tensors = read_net(args.ref_net)
@@ -850,7 +850,7 @@ class Trainer:
         """'heuristic': the current network vs the heuristic AI; 'bc': vs the update-100 imitation
         snapshot; 'bc_heuristic': that snapshot vs the heuristic (the starting point, run once);
         'ema': the averaged weights vs the current network; 'ref': the current network vs the
-        benchmark network (--ref-net, the shipped hard level), --ref-matches paired matches."""
+        benchmark network (--ref-net, the shipped network), --ref-matches paired matches."""
         if kind in ("bc", "bc_heuristic") and self.bc_state is None:
             return
         if kind == "ref" and self.ref is None:
@@ -873,7 +873,7 @@ class Trainer:
         w.net.load(self.bc_state if kind == "bc_heuristic" else self.ema if kind == "ema" else self.model.state_dict())
         if w.opponent is not None:
             w.opponent.load({"ema": self.model.state_dict(), "ref": self.ref[1] if self.ref else {}}.get(kind, self.bc_state))
-        seats = [LEARNER, BC_OPP if kind in ("bc", "ema", "ref") else "normal"] * 2
+        seats = [LEARNER, BC_OPP if kind in ("bc", "ema", "ref") else "heuristic"] * 2
         n = self.args.ref_matches if kind == "ref" else self.args.eval_matches
         # maxActions: two weak players can draw hand after hand (the dealer keeps the deal on a draw).
         # The same deals every time (seed 777), so successive results compare like with like.
@@ -1057,7 +1057,7 @@ class Trainer:
                 return f"{e['points_per_match']:+.1f} ± {se:.1f}" if isinstance(se, (int, float)) and se == se else f"{e['points_per_match']:+.1f}"
 
             verdict = "ahead of" if last_r["points_per_match"] > 0 else "behind"
-            out += [f"## Against the current hard level ({name})", ""]
+            out += [f"## Against the shipped network ({name})", ""]
             out += [f"**Latest (update {last_r['update']}): {pm(last_r)} points per match — {verdict} it.**"]
             if best:
                 out += [f"Best so far: update {best['update']}, {pm(best)} (saved as `policies/best.hknet`)."]
@@ -1075,16 +1075,16 @@ class Trainer:
             out += [
                 "",
                 f"{a.ref_matches} paired matches each (every deal twice, seats swapped; the same deals every time, so rows compare like with like). "
-                "Both sides play greedily, two seats each. **Points per match = this network's seats minus the hard level's** — the measure "
-                "of progress: above 0 means it would play stronger than the level the game ships. ± is one standard error (≈95% within ±2). "
-                "Update 0 is the starting network itself (≈ 0 by construction). Cells read **this network / hard level**.",
+                "Both sides play greedily, two seats each. **Points per match = this network's seats minus the shipped network's** — the measure "
+                "of progress: above 0 means it would play stronger than the network the game ships. ± is one standard error (≈95% within ±2). "
+                "Update 0 is the starting network itself (≈ 0 by construction). Cells read **this network / shipped network**.",
                 "",
             ]
-            out += eval_table(ref, "hard")
+            out += eval_table(ref, "shipped")
             out += [""]
         n_eval = a.eval_matches
         out += [
-            "## Against the heuristic AI (normal)",
+            "## Against the heuristic AI",
             "",
             *([f"Latest (update {heur[-1]['update']}): {heur[-1]['points_per_match']:+.1f} points per match.", ""] if heur else []),
             f"{n_eval} paired-seed matches each (every deal played twice with the seats swapped), the network playing greedily in two seats. "

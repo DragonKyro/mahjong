@@ -1,25 +1,33 @@
-// Rules reference, one tab per variant, generated from the same data the
-// engine scores with (faan / tai / yaku tables, the house card).
+// Rules: a beginner's guide (LearnPage), then a reference tab per variant,
+// generated from the same data the engine scores with (faan / tai / yaku
+// tables, the house card).
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { parseKinds } from '@/core/tiles';
 import { VARIANTS, type VariantId } from '@/core/variants';
 import { HOUSE_CARD } from '@/core/variants/american';
 import { DEFAULT_HK_RULES, FAAN_TABLE, tablePoints, type FaanGroup } from '@/core/variants/hk';
 import { DEFAULT_RIICHI_RULES, YAKU, basePoints, payments } from '@/core/variants/riichi';
 import { DEFAULT_TAIWAN_RULES, TAI_TABLE } from '@/core/variants/taiwan';
+import { LearnPage } from './LearnPage';
 import { CardLine } from './TablePanels';
 import { TileRow } from './Tile';
 
 const num = (n: number) => n.toLocaleString('en-US');
 
-export function RulesPage({ initial = 'hk', back }: { initial?: VariantId; back: () => void }) {
-  const [tab, setTab] = useState<VariantId>(initial);
+export type RulesTab = 'learn' | VariantId;
+
+export function RulesPage({ initial = 'learn', back }: { initial?: RulesTab; back: () => void }) {
+  const [tab, setTab] = useState<RulesTab>(initial);
+  const top = useRef<HTMLDivElement>(null);
   return (
-    <div className="rules-page">
+    <div className="rules-page" ref={top}>
       <div className="rules-tabs">
         <button type="button" className="btn ghost" onClick={back}>
           ← Back
+        </button>
+        <button type="button" className={`tab ${tab === 'learn' ? 'on' : ''}`} onClick={() => setTab('learn')}>
+          Learn to play
         </button>
         {VARIANTS.map((v) => (
           <button key={v.id} type="button" className={`tab ${tab === v.id ? 'on' : ''}`} onClick={() => setTab(v.id)}>
@@ -27,6 +35,14 @@ export function RulesPage({ initial = 'hk', back }: { initial?: VariantId; back:
           </button>
         ))}
       </div>
+      {tab === 'learn' && (
+        <LearnPage
+          open={(v) => {
+            setTab(v);
+            top.current?.scrollIntoView?.({ block: 'start' });
+          }}
+        />
+      )}
       {tab === 'hk' && <HkRules />}
       {tab === 'taiwan' && <TaiwanRulesPage />}
       {tab === 'riichi' && <RiichiRulesPage />}

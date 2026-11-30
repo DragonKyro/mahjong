@@ -9,13 +9,14 @@
 // with the pure engine and applies the log in slot order, so all devices hold
 // the same state; there is no server logic beyond the security rules.
 
-import type { AiLevel, MatchConfig } from '@/core/engine';
+import type { MatchConfig } from '@/core/engine';
 import type { VariantId } from '@/core/variants';
 
 export type LobbySeat =
   | { kind: 'open' }
   | { kind: 'human'; uuid: string; name: string }
-  | { kind: 'ai'; level: AiLevel; name: string };
+  /** (Rooms from older builds also carry a `level` here; it's ignored.) */
+  | { kind: 'ai'; name: string };
 
 export interface LobbyState {
   hostUuid: string;

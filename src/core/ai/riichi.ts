@@ -88,7 +88,7 @@ export function riichiTurn(ctx: Ctx): Action {
   }
   return standardTurn(ctx, plan, {
     // Not ready against someone's riichi: a new kan dora would only help them.
-    kong: (c, shape, k) => (riichiDeclared(c) && shanten(shape.counts, 4 - shape.melds.length, c.shape) > 0 ? false : c.level === 'easy' || kongKeepsShape(c, shape, k)),
+    kong: (c, shape, k) => (riichiDeclared(c) && shanten(shape.counts, 4 - shape.melds.length, c.shape) > 0 ? false : kongKeepsShape(c, shape, k)),
     // Discarding a red five costs a han.
     bonus: (c, cand) => {
       if (!aka(c)) return 0;
@@ -106,11 +106,7 @@ export function riichiTurn(ctx: Ctx): Action {
     finish: (c, shape, chosen, all, opts, weight) => {
       const isRed = (t: TileId) => aka(c) && isRedFive(t);
       const plain = { type: 'discard' as const, seat, tile: tileOf(c, chosen.kind, isRed) };
-      if (opts.riichi.length === 0 || c.level === 'easy') {
-        return opts.riichi.length > 0 && opts.riichi.some((t) => kindOf(t) === chosen.kind)
-          ? { ...plain, tile: opts.riichi.find((t) => kindOf(t) === chosen.kind)!, riichi: true }
-          : plain;
-      }
+      if (opts.riichi.length === 0) return plain;
       // The best riichi-able discard, by utility under the turn's defence weight.
       const ready = all.filter((x) => x.e.shanten === 0 && opts.riichi.some((t) => kindOf(t) === x.kind));
       if (ready.length === 0) return plain;
@@ -121,7 +117,7 @@ export function riichiTurn(ctx: Ctx): Action {
       shape.counts[pick.kind]!++;
       const someoneElse = riichiDeclared(c);
       let declare: boolean;
-      if (damaWins === null) declare = !(someoneElse && pick.e.winAcc < 3 && c.level === 'hard');
+      if (damaWins === null) declare = !(someoneElse && pick.e.winAcc < 3);
       else declare = damaWins < 4 && pick.e.winAcc >= 3 && !(someoneElse && pick.e.winAcc < 4);
       if (!declare) {
         // Dama: still throw the ready-making tile if it's the best plain discard too.

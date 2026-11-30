@@ -38,17 +38,17 @@ Outputs go to `training/runs/<name>/`:
 
 ## What ships
 
-The game's three HK levels are snapshots of run `hk1`, copied to `public/policies/hk/` by `npm run ship-policies`:
+The game plays HK with one network: update 5000 of run `hk1`, copied to `public/policies/hk/hard.hknet` by `npm run ship-policies` (`--run hk1 --update 5000`). (Until 2026-11-30 the game also shipped updates 200 and 1000 as easy and normal levels; there is one strength now.)
 
-| Level | Update | vs the final network | vs the heuristic |
-|---|---|---|---|
-| Hard | 5000 | 0 | +89 ± 6 |
-| Normal | 1000 | −34 ± 9 | +81 ± 6 |
-| Easy | 200 | −78 ± 7 | +50 ± 6 |
+| Update | vs the final network | vs the heuristic (old normal level) |
+|---|---|---|
+| 5000 (shipped) | 0 | +89 ± 6 |
+| 1000 | −34 ± 9 | +81 ± 6 |
+| 200 | −78 ± 7 | +50 ± 6 |
 
-Points per match, 512 paired-deal matches each. Updates 300–1000 are one strength plateau and 1500–3000 the next, so the levels were chosen from different tiers, in even steps of 35–45 points (well outside the noise). Updates 4500 and 5000 are tied.
+Points per match, 512 paired-deal matches each. Updates 300–1000 are one strength plateau and 1500–3000 the next. Updates 4500 and 5000 are tied.
 
-The heuristic HK player (`src/core/nn/teacher.ts`) is no longer the game's computer player. It stays as the imitation teacher, the benchmark opponent in the reports, and a test driver.
+The heuristic HK player (`src/core/nn/teacher.ts`) is no longer the game's computer player. It stays as the imitation teacher, the benchmark opponent in the reports (seat kind `heuristic`), and a test driver. Since 2026-11-30 it plays what was its hard level (normal plus a one-draw lookahead at one-away; not measurably stronger). hk1 imitated the old normal level, and the "vs the heuristic" numbers above were measured against it.
 
 ## Fair play
 
@@ -70,7 +70,7 @@ The network only ever sees what its seat could see at a real table.
 ## Schedule
 
 1. **Updates 1–100: imitation.**
-   - Every seat is the heuristic AI (normal). Each of its decisions is a training example: cross-entropy towards its move, plus the value head on the hand's outcome, plus the aux heads.
+   - Every seat is the heuristic AI. Each of its decisions is a training example: cross-entropy towards its move, plus the value head on the hand's outcome, plus the aux heads.
    - Without this warm start, self-play has no reward to learn from: random play almost never reaches the 3-faan minimum.
    - The log shows `acc`, the agreement with the teacher on data the network hasn't trained on yet.
 2. **Updates 101–5,000: PPO self-play, with no heuristic involvement.** No imitation loss, no KL to the teacher, no heuristic opponents.
@@ -90,12 +90,12 @@ The network only ever sees what its seat could see at a real table.
      - It is trained on exact labels from the hidden hands, computed by `dealInCost` / `canRonOn` in the engine (labels only; the network still sees just its seat's view). Every decision gets a target, unlike deal-ins in the reward, which are rare and noisy.
      - Its four outputs feed the per-kind policy term, so the discard choice reads them directly.
      - The console shows its mean predicted chance on discards that would deal in vs on safe ones (`danger 0.xx/0.0xx`).
-     - Why: in hk1's self-play, 70% of the hard network's deal-ins had a safe tile that kept its shanten, worth up to ~1.5 points per seat per hand (an upper bound: it ignores acceptance and hand value).
+     - Why: in hk1's self-play, 70% of the shipped network's deal-ins had a safe tile that kept its shanten, worth up to ~1.5 points per seat per hand (an upper bound: it ignores acceptance and hand value).
    - **Weight averaging (`--ema 0.99`):** an exponential moving average of the weights over self-play updates (a window of roughly 100 updates). It is exported as `policies/update_NNNNN_ema.hknet` beside each snapshot, measured against the current network at every evaluation, and kept in checkpoints.
    - **Cost:** with these defaults an update takes several times longer than hk1's ~3 s. Pick `--updates` with that in mind; I'd measure the first few updates before committing to a length.
 3. **Evaluation (measurement only; it never feeds training).**
-   - **The benchmark: against the shipped hard level** (`--ref-net`, default `public/policies/hk/hard.hknet`). Every 100 updates, 512 paired matches (about ±7.5 points per match) on the same deals each time. A warm start also measures its starting network, which should sit at about 0.
-     - The headline in `progress.md` is points per match ahead of hard, ± one standard error, plus the trend and the best update so far.
+   - **The benchmark: against the shipped network** (`--ref-net`, default `public/policies/hk/hard.hknet`). Every 100 updates, 512 paired matches (about ±7.5 points per match) on the same deals each time. A warm start also measures its starting network, which should sit at about 0.
+     - The headline in `progress.md` is points per match ahead of the shipped network, ± one standard error, plus the trend and the best update so far.
      - The best update's file is copied to `policies/best.hknet`.
    - Every 100 updates: 64 paired-seed matches (each seed twice, seats swapped) against the heuristic AI, and against the update-100 imitation snapshot. The second measures how far self-play has moved past the starting point.
    - The network plays greedily.
@@ -108,7 +108,7 @@ The network only ever sees what its seat could see at a real table.
    - On `--resume`, the restored network is evaluated right away.
    - With `--ema`, the averaged weights play the current ones.
 
-**Tried once and not shipped — run hk2:** a warm start from hk1 with the defaults above. Updates 1000–2000 averaged about −20 points per match against the shipped hard level. By the end it was back to level: +0.7 ± 2.6 over 4,096 fresh-deal matches. The defaults' entropy bonus and learning rate are tuned for training from scratch, and they pushed a converged policy back into exploring. A warm start wants gentler schedules (for example `--lr 1e-4 --lr-final 5e-5 --ent 0.003`), and probably the hard level kept in the opponent pool.
+**Tried once and not shipped — run hk2:** a warm start from hk1 with the defaults above. Updates 1000–2000 averaged about −20 points per match against the shipped network. By the end it was back to level: +0.7 ± 2.6 over 4,096 fresh-deal matches. The defaults' entropy bonus and learning rate are tuned for training from scratch, and they pushed a converged policy back into exploring. A warm start wants gentler schedules (for example `--lr 1e-4 --lr-final 5e-5 --ent 0.003`), and probably the shipped network kept in the opponent pool.
 
 **Warm start (`--init-from training/runs/hk1/ckpt/latest.pt`):** begin from a finished run instead of from imitation.
 - It takes the run's weights, its update-100 imitation snapshot (for the "vs imitation" evaluation) and its opponent pool, and skips imitation.

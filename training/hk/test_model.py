@@ -57,7 +57,7 @@ def test_ts_and_torch_agree(env, weights, danger):
     with torch.no_grad():
         for p in model.parameters():
             p.normal_(0, 0.05)
-    b = env.reset(numEnvs=8, seed=3, seats=["learner", "normal", "learner", "normal"])
+    b = env.reset(numEnvs=8, seed=3, seats=["learner", "heuristic", "learner", "heuristic"])
     obs = b.dense(spec["obsDim"])
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "net.hknet")
@@ -131,7 +131,7 @@ def test_training_smoke(tmp_path):
     ref = next(e for e in evals if e["vs"] == "ref")
     assert ref["update"] == 4 and "se" in ref and "hard.hknet" in ref["ref"]
     progress = (run / "progress.md").read_text(encoding="utf-8")
-    assert "Against the current hard level" in progress and progress.index("current hard level") < progress.index("heuristic AI (normal)")
+    assert "Against the shipped network" in progress and progress.index("Against the shipped network") < progress.index("Against the heuristic AI")
     ck = torch.load(run / "ckpt" / "latest.pt", map_location="cpu", weights_only=False)
     assert ck["ema"] is not None
 

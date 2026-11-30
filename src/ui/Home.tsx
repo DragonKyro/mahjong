@@ -1,11 +1,11 @@
-// The start screens: first pick a game (a variant), then set it up — the
-// computer opponents and house rules, or a room for friends. Joining a
-// friend's room needs no variant (the room has one), so it sits on the picker.
+// The start screens: first pick a game (a variant), then set it up — your
+// name and the house rules — and play the computer or open a room for friends.
+// Joining a friend's room needs no variant (the room has one), so it sits on
+// the picker.
 
 import { useState } from 'react';
-import { AI_LEVELS, type AiLevel } from '@/core/engine';
 import type { Kind } from '@/core/tiles';
-import { VARIANTS, type AnyRules, type VariantId } from '@/core/variants';
+import { VARIANTS, type VariantId } from '@/core/variants';
 import { normalizeRoomCode, roomCodeFromUrl, savedName } from '@/net/room';
 import { useGame } from '@/store/gameStore';
 import { useNet } from '@/store/netStore';
@@ -38,7 +38,6 @@ export function Home({ variant, pick, go }: { variant: VariantId | null; pick: (
         <h1>
           <span className="cjk">麻雀</span> Mahjong
         </h1>
-        <p>Pick a game — then play the computer, open a room for friends, or drill your discards.</p>
       </header>
 
       <section className="variants" aria-label="Games">
@@ -51,21 +50,29 @@ export function Home({ variant, pick, go }: { variant: VariantId | null; pick: (
             </span>
             <span className="cjk zh">{v.zh}</span>
             <span className="name">{v.name}</span>
-            <span className="status">{v.region}</span>
-            <span className="blurb">{v.blurb}</span>
           </button>
         ))}
       </section>
 
       <JoinPanel />
+      <p className="center">
+        <button type="button" className="btn ghost" onClick={() => go('rules')}>
+          New to mahjong? How to play
+        </button>
+      </p>
     </div>
   );
 }
 
 function Setup({ variant, back, go }: { variant: VariantId; back: () => void; go: (p: Page) => void }) {
   const setup = useGame((s) => s.soloSetup);
-  const [rules, setRules] = useState(setup.rules[variant]);
+  const startSolo = useGame((s) => s.startSolo);
+  const net = useNet();
   const info = VARIANTS.find((v) => v.id === variant)!;
+  const [name, setName] = useState(savedName() || (setup.name === 'You' ? '' : setup.name));
+  const [rules, setRules] = useState(setup.rules[variant]);
+  const [editing, setEditing] = useState(false);
+  const busy = net.status === 'connecting';
   return (
     <div className="home setup">
       <div className="setup-bar">
@@ -81,87 +88,35 @@ function Setup({ variant, back, go }: { variant: VariantId; back: () => void; go
           <span className="cjk">{info.zh}</span> {info.name}
         </h1>
         <p>{info.blurb}</p>
-        <ul>
-          {info.highlights.map((h) => (
-            <li key={h}>{h}</li>
-          ))}
-        </ul>
       </header>
-      <div className="play-panels">
-        <SoloPanel variant={variant} rules={rules} setRules={setRules} />
-        <HostPanel variant={variant} rules={rules} />
-      </div>
-    </div>
-  );
-}
-
-function SoloPanel({ variant, rules, setRules }: { variant: VariantId; rules: AnyRules; setRules: (r: AnyRules) => void }) {
-  const setup = useGame((s) => s.soloSetup);
-  const startSolo = useGame((s) => s.startSolo);
-  const [name, setName] = useState(setup.name === 'You' ? savedName() || 'You' : setup.name);
-  const [levels, setLevels] = useState(setup.levels);
-  const [editing, setEditing] = useState(false);
-  return (
-    <section className="panel solo">
-      <h2>Play the computer</h2>
-      <label className="field">
-        Your name
-        <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <div className="field">
-        Opponents
-        <div className="opponents">
-          {(['下家 Right', '對家 Across', '上家 Left'] as const).map((label, i) => (
-            <label key={label} className="opp">
-              <span>{label}</span>
-              <select
-                value={levels[i]}
-                onChange={(e) => {
-                  const next = [...levels] as typeof levels;
-                  next[i] = e.target.value as AiLevel;
-                  setLevels(next);
-                }}
-              >
-                {AI_LEVELS.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
+      <section className="panel setup-panel" onFocus={net.warmUp} onPointerEnter={net.warmUp}>
+        <label className="field">
+          Your name
+          <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="You" />
+        </label>
+        <RulesSummary variant={variant} rules={rules} onEdit={() => setEditing(!editing)} editing={editing} />
+        {editing && <RulesEditor variant={variant} rules={rules} onChange={setRules} />}
+        <div className="setup-actions">
+          <button
+            type="button"
+            className="btn primary big"
+            onClick={() => startSolo({ variant, name: name.trim() || 'You', rules: { ...setup.rules, [variant]: rules } })}
+          >
+            Play the computer
+          </button>
+          <button
+            type="button"
+            className="btn big"
+            disabled={!name.trim() || busy}
+            title={name.trim() ? undefined : 'Enter the name friends will see'}
+            onClick={() => void net.createRoom(name.trim(), variant, rules)}
+          >
+            Create an online room
+          </button>
         </div>
-      </div>
-      <RulesSummary variant={variant} rules={rules} onEdit={() => setEditing(!editing)} editing={editing} />
-      {editing && <RulesEditor variant={variant} rules={rules} onChange={setRules} />}
-      <button
-        type="button"
-        className="btn primary big"
-        onClick={() => startSolo({ variant, name: name.trim() || 'You', levels, rules: { ...setup.rules, [variant]: rules } })}
-      >
-        Deal the tiles
-      </button>
-    </section>
-  );
-}
-
-function HostPanel({ variant, rules }: { variant: VariantId; rules: AnyRules }) {
-  const net = useNet();
-  const [name, setName] = useState(savedName());
-  const busy = net.status === 'connecting';
-  return (
-    <section className="panel online" onFocus={net.warmUp} onPointerEnter={net.warmUp}>
-      <h2>Play with friends</h2>
-      <p className="muted">Open a room with these house rules and share its code. Empty seats can be filled with computer players.</p>
-      <label className="field">
-        Your name
-        <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="Name shown at the table" />
-      </label>
-      <button type="button" className="btn primary" disabled={!name.trim() || busy} onClick={() => void net.createRoom(name.trim(), variant, rules)}>
-        Create a room
-      </button>
-      <NetStatus />
-    </section>
+        <NetStatus />
+      </section>
+    </div>
   );
 }
 
@@ -173,7 +128,7 @@ function JoinPanel() {
   const ok = name.trim().length > 0 && code.length >= 4 && !busy;
   return (
     <section className="panel join-panel" onFocus={net.warmUp} onPointerEnter={net.warmUp}>
-      <h2>Join a friend's room</h2>
+      <h2>Join a room</h2>
       <form
         className="join"
         onSubmit={(e) => {

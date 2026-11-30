@@ -1,14 +1,14 @@
 // Neural computer players. A variant listed in NEURAL_VARIANTS is played by
-// trained networks instead of a heuristic AI: one network per difficulty level,
+// a trained network instead of a heuristic AI: one network per variant,
 // loaded by the app (src/store/policies.ts) and registered here, so core code
 // never imports the network runtime and the bundle only pays for it when a
 // neural variant is actually played.
 //
 // The registry is the one piece of module state in core: a plain lookup table
-// filled before a match starts. `chooseAction` throws if a seat's network is
+// filled before a match starts. `chooseAction` throws if the network is
 // missing, so a forgotten load fails loudly instead of playing badly.
 
-import type { Action, AiLevel, MatchConfig, MatchState } from '../engine';
+import type { Action, MatchConfig, MatchState } from '../engine';
 import type { Kind } from '../tiles';
 import type { VariantId } from '../variants';
 
@@ -24,18 +24,14 @@ export interface NeuralPlayer {
 /** Variants whose computer players are networks. */
 export const NEURAL_VARIANTS: ReadonlySet<VariantId> = new Set<VariantId>(['hk']);
 
-/** The level whose network gives hints: the strongest one. */
-export const HINT_LEVEL: AiLevel = 'hard';
+const players = new Map<VariantId, NeuralPlayer>();
 
-const players = new Map<string, NeuralPlayer>();
-const key = (variant: VariantId, level: AiLevel) => `${variant}:${level}`;
-
-export function registerNeural(variant: VariantId, level: AiLevel, player: NeuralPlayer): void {
-  players.set(key(variant, level), player);
+export function registerNeural(variant: VariantId, player: NeuralPlayer): void {
+  players.set(variant, player);
 }
 
-export function neuralPlayer(variant: VariantId, level: AiLevel): NeuralPlayer | null {
-  return players.get(key(variant, level)) ?? null;
+export function neuralPlayer(variant: VariantId): NeuralPlayer | null {
+  return players.get(variant) ?? null;
 }
 
 /** Forget every registered player (tests). */
@@ -43,10 +39,7 @@ export function clearNeural(): void {
   players.clear();
 }
 
-/** The levels of this match's computer seats that need a network (none for heuristic variants). */
-export function neuralLevels(config: MatchConfig): AiLevel[] {
-  if (!NEURAL_VARIANTS.has(config.variant)) return [];
-  const levels = new Set<AiLevel>();
-  for (const seat of config.seats) if (seat.ai) levels.add(seat.level ?? 'normal');
-  return [...levels];
+/** Whether this match's computer seats are played by a network (a neural variant with any computer seat). */
+export function needsNetwork(config: MatchConfig): boolean {
+  return NEURAL_VARIANTS.has(config.variant) && config.seats.some((seat) => seat.ai);
 }

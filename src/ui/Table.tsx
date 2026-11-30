@@ -8,13 +8,12 @@
 // the player across sees their tiles upright, so you see them upside down.
 // Text (name badges, the compass center, buttons) is laid out in screen space.
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { nearestHands, suggestDiscard, waitInfo } from '@/core/ai';
 import {
   charlestonAsk,
   claimOptions,
   isFuriten,
-  levelLabel,
   liveLeft,
   pendingSeats,
   seatWind,
@@ -60,6 +59,8 @@ function TableView({ s }: { s: MatchState }) {
   useTileFlip(board, `${s.config.seed}:${s.handNo}`);
   const ended = s.hand.phase === 'end';
   const variant = variantOf(s);
+  // The discard pulses only when you can claim it (not on every computer claim window).
+  const claimTile = s.hand.phase === 'claim' && s.hand.claim?.kind === 'discard' && mySeat !== null && claimOptions(s, mySeat).length > 0 ? s.hand.claim.tile : null;
   const style = {
     '--hand-n': variant.handSize + 1,
     '--wall-n': Math.ceil(s.hand.wall.length / 8),
@@ -71,7 +72,7 @@ function TableView({ s }: { s: MatchState }) {
         <div className={`board v-${variant.id}`} data-phase={s.hand.phase} style={style} ref={board}>
           <div className="felt" />
           {[0, 1, 2, 3].map((seat) => (
-            <Side key={seat} s={s} seat={seat} rel={relOf(seat, view)} mine={seat === mySeat} reveal={ended} mode={mode} picked={picked} setPicked={setPicked} />
+            <Side key={seat} s={s} seat={seat} rel={relOf(seat, view)} mine={seat === mySeat} reveal={ended} claimTile={claimTile} mode={mode} picked={picked} setPicked={setPicked} />
           ))}
           <Compass s={s} view={view} />
           {[0, 1, 2, 3].map((seat) => (
@@ -101,16 +102,16 @@ interface SideProps {
   rel: number;
   mine: boolean;
   reveal: boolean;
+  claimTile: TileId | null;
   mode: Mode;
   picked: TileId[];
   setPicked: (t: TileId[]) => void;
 }
 
-function Side({ s, seat, rel, mine, reveal, mode, picked, setPicked }: SideProps) {
+function Side({ s, seat, rel, mine, reveal, claimTile, mode, picked, setPicked }: SideProps) {
   const p = s.hand.players[seat]!;
   const face = useFace(s);
   const last = s.hand.lastDiscard;
-  const claimTile = s.hand.phase === 'claim' && s.hand.claim?.kind === 'discard' ? s.hand.claim.tile : null;
   const riichiTile = s.hand.riichi[seat]?.tile;
   const dense = p.discards.length > 28 ? 'dense2' : p.discards.length > 24 ? 'dense' : '';
   return (
@@ -160,12 +161,38 @@ function MeldView({ m, face }: { m: Meld; face: (t: TileId) => { kind: Kind; red
   );
 }
 
+/**
+ * The order an opponent's face-down tiles sit in. The backs all look alike, so
+ * rather than the engine's sorted order (a discard from the middle would slide
+ * half the hand along), each tile keeps its slot and a tile coming in takes the
+ * slot a discard left — one tile moves, like a player tucking in the draw.
+ */
+function useSlots(tiles: TileId[], key: string): TileId[] {
+  const last = useRef<{ key: string; order: TileId[] }>({ key, order: [] });
+  const prev = last.current.key === key ? last.current.order : [];
+  const now = new Set(tiles);
+  const order = prev.map((t) => (now.has(t) ? t : null));
+  const placed = new Set(order);
+  const incoming = tiles.filter((t) => !placed.has(t));
+  for (let i = 0; i < order.length && incoming.length > 0; i++) if (order[i] === null) order[i] = incoming.shift()!;
+  const result = [...order.filter((t): t is TileId => t !== null), ...incoming];
+  useLayoutEffect(() => {
+    last.current = { key, order: result };
+  });
+  return result;
+}
+
 function OtherHand({ s, seat, reveal }: { s: MatchState; seat: number; reveal: boolean }) {
   const p = s.hand.players[seat]!;
   const face = useFace(s);
   const holding = s.hand.phase === 'act' && s.hand.turn === seat;
   const drawing = holding && s.hand.drawn !== null;
-  const tiles = drawing ? [...p.hand.filter((t) => t !== s.hand.drawn), s.hand.drawn!] : p.hand;
+  const row = useSlots(
+    p.hand.filter((t) => !drawing || t !== s.hand.drawn),
+    `${s.config.seed}:${s.handNo}`,
+  );
+  // Revealed at the end of the hand: sorted, so the hand can be read.
+  const tiles = reveal ? p.hand : drawing ? [...row, s.hand.drawn!] : row;
   return (
     <div className={`hand-row other ${reveal ? 'open' : ''} ${holding && !drawing && !reveal ? 'extra' : ''}`}>
       {tiles.map((t, i) =>
@@ -250,7 +277,7 @@ function MyHand({ s, seat, mode, picked, setPicked }: { s: MatchState; seat: num
             className={`${drawn === t && i === tiles.length - 1 ? 'drawn' : ''} ${selected === t || picked.includes(t) ? 'selected' : ''} ${hintTile === t ? 'hint' : ''} ${mode.kind === 'riichi' && ok ? 'riichi-ok' : ''} ${myTurn && !ok && mode.kind === 'normal' ? 'locked' : ''}`}
             onPointerDown={(e: ReactPointerEvent<HTMLElement>) => (touch.current = e.pointerType === 'touch')}
             onClick={() => click(t)}
-            title={mode.kind === 'charleston' ? `Pass ${tileLabel(kindOf(t))}` : ok ? `Discard ${tileLabel(kindOf(t))}` : tileLabel(kindOf(t))}
+            title={mode.kind === 'charleston' ? `Pass ${tileLabel(kindOf(t))}` : hintTile === t ? `Suggested discard: ${tileLabel(kindOf(t))}` : ok ? `Discard ${tileLabel(kindOf(t))}` : tileLabel(kindOf(t))}
           />
         );
       })}
@@ -315,7 +342,7 @@ function Badge({ s, seat, rel }: { s: MatchState; seat: number; rel: number }) {
         <span className="meta">
           {w === 0 && <span className="tag dealer">莊 Dealer</span>}
           {s.hand.riichi[seat] && <span className="tag riichi">リーチ</span>}
-          {cfg.ai && <span className="tag">AI · {cfg.level ? levelLabel(cfg.level) : ''}</span>}
+          {cfg.ai && mode === 'online' && <span className="tag">AI</span>}
           {offline && <span className="tag warn">offline</span>}
         </span>
         <span className="score">
@@ -401,16 +428,14 @@ function ActionBar({ s, seat, mode, setMode, picked }: { s: MatchState; seat: nu
       return (
         <div className="action-bar charleston">
           <span className="prompt">
-            <b>Second Charleston?</b> Everyone has to agree.
+            <b>Second Charleston?</b>
           </span>
           <span className="buttons">
             <button type="button" className="btn claim-btn chi" onClick={() => act({ type: 'vote', seat, yes: true })}>
               <span className="cjk">Yes</span>
-              <span className="en">play it</span>
             </button>
             <button type="button" className="btn claim-btn pass" onClick={() => act({ type: 'vote', seat, yes: false })}>
               <span className="cjk">No</span>
-              <span className="en">stop</span>
             </button>
           </span>
         </div>
@@ -421,7 +446,7 @@ function ActionBar({ s, seat, mode, setMode, picked }: { s: MatchState; seat: nu
     return (
       <div className="action-bar charleston">
         <span className="prompt">
-          <b>Charleston:</b> {courtesy ? `pick 0–3 tiles to trade with the player across` : `pick 3 tiles to pass ${dir}`} ({picked.length} picked). Jokers can't be passed.
+          {courtesy ? 'Courtesy pass: pick up to 3 tiles to trade across' : `Pick 3 tiles to pass ${dir}`} · {picked.length}/{ask.max}
         </span>
         <span className="buttons">
           <button type="button" className="btn claim-btn pong" disabled={picked.length < ask.min} onClick={() => act({ type: 'pass', seat, tiles: picked })}>
@@ -472,13 +497,9 @@ function ActionBar({ s, seat, mode, setMode, picked }: { s: MatchState; seat: nu
       <div className="action-bar turn">
         <span className="prompt">
           {riichiMode ? (
-            <>
-              <b>Riichi:</b> pick the discard that leaves you ready.
-            </>
+            <b>Pick your riichi discard</b>
           ) : (
-            <>
-              <b>Your turn.</b> {opts.allowed?.length === 1 && h.riichi[seat] ? 'After riichi you throw the tile you drew.' : h.drawKind === 'claim' ? 'Discard a tile.' : 'Click a tile to discard it.'}
-            </>
+            <b>Your turn</b>
           )}
         </span>
         <span className="buttons">
@@ -521,14 +542,13 @@ function ActionBar({ s, seat, mode, setMode, picked }: { s: MatchState; seat: nu
     );
   }
 
-  const waitingOn = pendingSeats(s).filter((x) => x !== seat);
   const waits = hints ? waitInfo(s, seat) : [];
   const furiten = v.features.riichi && waits.length > 0 && isFuriten(s, seat);
   const near = v.features.american && hints ? nearestHands(s, seat, 2) : [];
   return (
     <div className="action-bar idle">
       <span className="prompt">
-        {h.phase === 'claim' ? 'Waiting for calls…' : h.phase === 'charleston' ? 'Waiting for the others to pass…' : waitingOn.length > 0 ? `${names[waitingOn[0]!]} is thinking…` : ''}
+        {h.phase === 'charleston' ? 'Waiting for the others to pass…' : ''}
       </span>
       {waits.length > 0 && (
         <span className="waits" title="Tiles that complete your hand (green: can win on a discard)">

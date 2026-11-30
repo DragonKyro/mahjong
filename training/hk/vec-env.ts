@@ -5,10 +5,10 @@
 // collected since its previous request.
 //
 // Seat controllers:
-//   'easy' | 'normal' | 'hard'  the heuristic AI plays here, no request
-//   'teacher'                   a request carrying the heuristic AI's move as `hint`
-//                               (imitation: the learner sends the hint back)
-//   anything else               a network; the name comes back as `who`
+//   'heuristic'   the heuristic AI plays here, no request
+//   'teacher'     a request carrying the heuristic AI's move as `hint`
+//                 (imitation: the learner sends the hint back)
+//   anything else a network; the name comes back as `who`
 //
 // Fair play: in a claim window every seat still deciding is asked at once,
 // from the same state, and all the answers are applied afterwards — as at a
@@ -30,22 +30,20 @@
 // the deal. The match then carries on from one copy's result (chosen by the
 // hand count, not by how it went), identically in every copy.
 
-import { applyAction, canRonOn, dealInCost, handCounts, isFinalHand, pendingSeats, setsNeeded, createMatch, type Action, type AiLevel, type MatchState } from '@/core/engine';
+import { applyAction, canRonOn, dealInCost, handCounts, isFinalHand, pendingSeats, setsNeeded, createMatch, type Action, type MatchState } from '@/core/engine';
 import { shanten, waits } from '@/core/hand';
 import { teacherAction } from '@/core/nn/teacher';
 import { decodeSlot, legalMask, NUM_SLOTS, slotOf } from '@/core/nn/hkActions';
 import { OBS_DIM, observe } from '@/core/nn/hkEncode';
 import { normalizeHkRules, type HkRules } from '@/core/variants/hk';
 
-const HEURISTIC = new Set(['easy', 'normal', 'hard']);
-const isNetwork = (who: string) => !HEURISTIC.has(who);
+const isNetwork = (who: string) => who !== 'heuristic';
 
 export interface VecEnvOptions {
   numEnvs: number;
   seed: number;
   /** Controller per seat (see above). */
   seats: string[];
-  teacherLevel: AiLevel;
   /**
    * 'match': a fresh seed every match and the controllers move one seat on.
    * 'paired': each seed is played twice, the controllers swapped between the
@@ -76,7 +74,6 @@ export const DEFAULT_OPTIONS: VecEnvOptions = {
   numEnvs: 16,
   seed: 1,
   seats: ['learner', 'learner', 'learner', 'learner'],
-  teacherLevel: 'normal',
   schedule: 'match',
   maxMatches: 0,
   rewardScale: 32,
@@ -283,7 +280,7 @@ export class HkVecEnv {
       variant: 'hk',
       rules: normalizeHkRules(o.rules),
       seed,
-      seats: who.map((w, k) => ({ name: `${w}${k}`, ai: true, level: HEURISTIC.has(w) ? (w as AiLevel) : o.teacherLevel })),
+      seats: who.map((w, k) => ({ name: `${w}${k}`, ai: true })),
     });
     this.envs[i] = { s, match, seed, who, accrued: [0, 0, 0, 0], actions: 0, reqs: [], deferred: [], waiting: false, handReward: [0, 0, 0, 0] };
     return true;

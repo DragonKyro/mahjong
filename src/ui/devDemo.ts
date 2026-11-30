@@ -35,7 +35,7 @@ export function runDemo(params: URLSearchParams): void {
         seats: [
           { kind: 'human', uuid: me, name: 'Kyle' },
           { kind: 'human', uuid: 'g1', name: 'Ada' },
-          { kind: 'ai', level: 'hard', name: 'Chan' },
+          { kind: 'ai', name: 'Chan' },
           { kind: 'open' },
         ],
         rulesJson: JSON.stringify(DEFAULT_HK_RULES),
@@ -54,9 +54,9 @@ export function runDemo(params: URLSearchParams): void {
     seed,
     seats: [
       { name: 'You', ai: false },
-      { name: 'Wong', ai: true, level: 'normal' },
-      { name: 'Chan', ai: true, level: 'hard' },
-      { name: 'Lee', ai: true, level: 'easy' },
+      { name: 'Wong', ai: true },
+      { name: 'Chan', ai: true },
+      { name: 'Lee', ai: true },
     ],
   });
   const steps = Number(mode);

@@ -8,7 +8,7 @@
 // that way. With five sets to make, getting closer matters far more than
 // keeping many tiles live (see accWeight). On a discard only the discarder
 // pays, and payments with the dealer carry the dealer's tai (1 + 2 per 連莊),
-// so the hard AI weighs danger from (and to) the dealer more.
+// so the AI weighs danger from (and to) the dealer more.
 
 import type { Action, Claim } from '../engine';
 import { dealerTai, type TaiwanRules } from '../variants/taiwan';
@@ -51,9 +51,9 @@ export function taiwanTurn(ctx: Ctx): Action {
   return standardTurn(ctx, taiwanPlan(ctx), {
     // Feeding the dealer costs the dealer's tai on top (and the dealer, losing, pays them).
     weightOf: (seat) => (seat === ctx.s.dealer || ctx.seat === ctx.s.dealer ? 1 + dealerExtra / 4 : 1),
-    defense: (c, { minShanten, best, threat }) => {
+    defense: (_, { minShanten, best, threat }) => {
       const top = Math.max(...threat);
-      return minShanten >= 2 && top >= 0.9 && best.utility < 0 && c.level !== 'easy' ? 6 : 0;
+      return minShanten >= 2 && top >= 0.9 && best.utility < 0 ? 6 : 0;
     },
   });
 }

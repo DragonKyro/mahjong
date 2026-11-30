@@ -10,7 +10,7 @@
 // log quietly.
 
 import { create } from 'zustand';
-import { checksum, createMatch, type Action, type AiLevel, type MatchConfig } from '@/core/engine';
+import { checksum, createMatch, type Action, type MatchConfig } from '@/core/engine';
 import { freshSeed } from '@/core/rng';
 import { defaultRulesFor, normalizeRulesFor, type AnyRules, type VariantId } from '@/core/variants';
 import {
@@ -289,7 +289,7 @@ export const useNet = create<NetStore>((set, get) => {
       await edit((l) => {
         const used = new Set(l.seats.flatMap((s) => (s.kind === 'ai' ? [s.name] : [])));
         const free = AI_NAMES.filter((n) => !used.has(n));
-        const seats = l.seats.map((s) => (s.kind === 'open' ? ({ kind: 'ai', level: 'normal' as AiLevel, name: free.shift() ?? 'Bot' } as LobbySeat) : s));
+        const seats = l.seats.map((s) => (s.kind === 'open' ? ({ kind: 'ai', name: free.shift() ?? 'Bot' } as LobbySeat) : s));
         return { ...l, seats };
       });
     },
@@ -313,7 +313,7 @@ export const useNet = create<NetStore>((set, get) => {
         rules: normalizeRulesFor(lobby.variant, JSON.parse(lobby.rulesJson)),
         seed: freshSeed(),
         seats: lobby.seats.map((s) =>
-          s.kind === 'human' ? { name: s.name, ai: false, uuid: s.uuid } : s.kind === 'ai' ? { name: s.name, ai: true, level: s.level } : { name: '?', ai: true },
+          s.kind === 'human' ? { name: s.name, ai: false, uuid: s.uuid } : s.kind === 'ai' ? { name: s.name, ai: true } : { name: '?', ai: true },
         ),
       };
       const record = { config, hostUuid: uuid, startedAt: Date.now(), check: checksum(createMatch(config)) };
